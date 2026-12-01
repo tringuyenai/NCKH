@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chỉ Dẫn Phân Tích Thống Kê NCKH Trên JASP (N = 631)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            clinical: {
+              900: '#0f172a',
+              800: '#1e293b',
+              700: '#334155',
+              600: '#475569',
+              100: '#f1f5f9',
+              50: '#f8fafc',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .step-card {
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .step-card:hover {
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-toast {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- Hidden textarea for safe clipboard copying inside iframes -->
+  <textarea id="clipboard-helper" class="sr-only" aria-hidden="true"></textarea>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none"></div>
+
+  <!-- Top Clinical Header -->
+  <header class="bg-gradient-to-r from-slate-900 via-slate-800 to-teal-950 text-white border-b border-slate-700/80 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-500/20 text-teal-200 border border-teal-400/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse"></span>
+              JASP v0.99.0 (2026) SOP
+            </span>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-700/70 text-slate-200 border border-slate-600">
+              STROBE • STARD 2015 • TRIPOD
+            </span>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono bg-slate-800 text-amber-300 border border-slate-600">
+              Dữ liệu NCKH.xlsx
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white">
+            Chỉ Dẫn Phân Tích Thống Kê Nghiên Cứu Khoa Học Trên JASP 0.99.0
+          </h1>
+          <p class="mt-1.5 text-sm text-slate-300 max-w-3xl">
+            Quy trình chuẩn chuyên gia 11 bước tối ưu cho giao diện <strong>JASP Team (2026) v0.99.0</strong>: từ hiệu chỉnh thang đo, kiểm định phi tham số đến mô hình GLM phạt Firth và phân tích độ nhạy.
+          </p>
+        </div>
+
+        <!-- Overall Progress Card -->
+        <div class="bg-slate-800/80 backdrop-blur border border-slate-700 rounded-2xl p-4 min-w-[260px] shrink-0">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-300 mb-1.5">
+            <span>TIẾN ĐỘ THỰC HÀNH JASP</span>
+            <span id="progress-text" class="text-teal-300 font-mono">0 / 11 bước (0%)</span>
+          </div>
+          <div class="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-700">
+            <div id="progress-bar" class="bg-gradient-to-r from-teal-400 to-emerald-400 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div class="mt-3 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400">Tự động lưu trạng thái</span>
+            <button onclick="resetProgress()" class="text-xs font-medium text-slate-300 hover:text-white underline underline-offset-2 px-2 py-1 rounded hover:bg-slate-700/60 transition">
+              Đặt lại
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cohort KPI Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mt-6">
+        <div class="bg-white/5 border border-white/10 rounded-xl p-3">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Tổng cỡ mẫu</div>
+          <div class="text-lg sm:text-xl font-extrabold text-white mt-0.5">N = 631</div>
+          <div class="text-[11px] text-slate-300">40 biến gốc + 4 biến tạo</div>
+        </div>
+        <div class="bg-white/5 border border-white/10 rounded-xl p-3">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Không mắc (0)</div>
+          <div class="text-lg sm:text-xl font-extrabold text-slate-200 mt-0.5">208 <span class="text-xs font-normal text-slate-400">(33,0%)</span></div>
+          <div class="text-[11px] text-slate-400">TBS_Binary = 0</div>
+        </div>
+        <div class="bg-white/5 border border-white/10 rounded-xl p-3">
+          <div class="text-[11px] uppercase tracking-wider text-teal-300 font-semibold">Có TBS (1)</div>
+          <div class="text-lg sm:text-xl font-extrabold text-teal-300 mt-0.5">423 <span class="text-xs font-normal text-teal-200/70">(67,0%)</span></div>
+          <div class="text-[11px] text-slate-300">TBS_Binary = 1</div>
+        </div>
+        <div class="bg-white/5 border border-white/10 rounded-xl p-3">
+          <div class="text-[11px] uppercase tracking-wider text-sky-300 font-semibold">TBS nhẹ</div>
+          <div class="text-lg sm:text-xl font-extrabold text-sky-300 mt-0.5">411 <span class="text-xs font-normal text-sky-200/70">(65,1%)</span></div>
+          <div class="text-[11px] text-slate-300">Phân tầng mức 2</div>
+        </div>
+        <div class="bg-rose-500/10 border border-rose-400/25 rounded-xl p-3">
+          <div class="text-[11px] uppercase tracking-wider text-rose-300 font-semibold">TBS nặng (CCHD)</div>
+          <div class="text-lg sm:text-xl font-extrabold text-rose-300 mt-0.5">12 <span class="text-xs font-normal text-rose-200/70">(1,9%)</span></div>
+          <div class="text-[11px] text-rose-200/80">Dùng phạt Firth</div>
+        </div>
+        <div class="bg-amber-500/10 border border-amber-400/25 rounded-xl p-3">
+          <div class="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">TBS thực thụ</div>
+          <div class="text-lg sm:text-xl font-extrabold text-amber-300 mt-0.5">42 <span class="text-xs font-normal text-amber-200/70">(6,7%)</span></div>
+          <div class="text-[11px] text-amber-200/80">Phân tích độ nhạy</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sticky Navigation Tabs -->
+  <nav class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between overflow-x-auto no-scrollbar py-2 gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button onclick="switchTab('workflow')" id="tab-workflow" class="tab-btn active flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition bg-teal-600 text-white shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+            <span>Quy Trình 11 Bước</span>
+          </button>
+          <button onclick="switchTab('variables')" id="tab-variables" class="tab-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition text-slate-600 hover:bg-slate-100">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+            <span>Bản Đồ 40 Biến & Thang Đo</span>
+          </button>
+          <button onclick="switchTab('formulas')" id="tab-formulas" class="tab-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition text-slate-600 hover:bg-slate-100">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+            <span>Công Thức JASP & Excel</span>
+          </button>
+          <button onclick="switchTab('rules')" id="tab-rules" class="tab-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition text-slate-600 hover:bg-slate-100">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+            <span>Quy Tắc Kiểm Soát Sai Số</span>
+          </button>
+        </div>
+
+        <!-- JASP Scale Legend Mini-Badge -->
+        <div class="hidden xl:flex items-center gap-3 text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+          <span class="font-semibold text-slate-700">Thang đo JASP:</span>
+          <span class="inline-flex items-center gap-1 text-amber-700 font-medium"><span class="w-2 h-2 rounded-sm bg-amber-500"></span>Scale (Thước)</span>
+          <span class="inline-flex items-center gap-1 text-indigo-700 font-medium"><span class="w-2 h-2 rounded-sm bg-indigo-500"></span>Ordinal (Bậc)</span>
+          <span class="inline-flex items-center gap-1 text-emerald-700 font-medium"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Nominal (Tròn)</span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ==================== TAB 1: WORKFLOW 11 STEPS ==================== -->
+    <section id="section-workflow" class="space-y-5">
+      
+      <!-- Filter & Search Controls -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <!-- Search input -->
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            <input type="text" id="workflow-search" oninput="filterSteps()" placeholder="Tìm theo tên biến (vd: Áp_lực_ĐMP_PAPs), kiểm định (Fisher, Mann-Whitney, Firth, Dunn) hoặc menu JASP..." class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition" />
+          </div>
+
+          <!-- Expand / Collapse All -->
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="toggleAllSteps(true)" class="px-3 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+              Mở rộng tất cả
+            </button>
+            <button onclick="toggleAllSteps(false)" class="px-3 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+              Thu gọn tất cả
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode Filter Pills -->
+        <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+          <span class="text-xs font-semibold text-slate-500 mr-1">Chế độ phân tích:</span>
+          <button onclick="setModeFilter('all')" data-mode="all" class="mode-pill active px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition">Tất cả (11)</button>
+          <button onclick="setModeFilter('general')" data-mode="general" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition">Chung toàn mẫu</button>
+          <button onclick="setModeFilter('split')" data-mode="split" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 transition">Chia tách từng nhóm / tầng</button>
+          <button onclick="setModeFilter('compare2')" data-mode="compare2" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200 transition">So sánh 2 nhóm (TBS_Binary)</button>
+          <button onclick="setModeFilter('compare3')" data-mode="compare3" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition">Phân tầng 3 mức độ bệnh</button>
+          <button onclick="setModeFilter('model')" data-mode="model" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">Sàng lọc, Đa biến & Độ nhạy</button>
+        </div>
+
+        <!-- Quick Step Jump Bar -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-slate-100">
+          <span class="text-xs font-semibold text-slate-400 shrink-0 mr-1">Nhảy nhanh:</span>
+          <div id="step-jump-pills" class="flex items-center gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Tip banner for clicking variables -->
+      <div class="flex items-center justify-between gap-3 bg-teal-50/80 border border-teal-200/80 rounded-xl px-4 py-2.5 text-xs text-teal-900">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-teal-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          <span><strong>Mẹo thao tác nhanh:</strong> Nhấp vào bất kỳ thẻ tên biến nào (ví dụ <code class="font-mono bg-white px-1.5 py-0.5 rounded border border-teal-200">Áp_lực_ĐMP_PAPs</code>) để sao chép tên biến chuẩn xác vào bộ nhớ tạm.</span>
+        </div>
+      </div>
+
+      <!-- Steps List Container -->
+      <div id="steps-container" class="space-y-4"></div>
+
+    </section>
+
+    <!-- ==================== TAB 2: VARIABLES & SCALES ==================== -->
+    <section id="section-variables" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Bản Đồ Phân Loại Cấu Trúc & Vai Trò Toàn Bộ Biến Số</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Phân tách chính xác 40 cột gốc trong <code class="font-mono text-slate-700">Sheet1</code> và 4 biến dẫn xuất tạo mới trên JASP.</p>
+          </div>
+          <div class="relative w-full md:w-80">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            <input type="text" id="var-search" oninput="renderVariables()" placeholder="Lọc tên biến hoặc ghi chú..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+
+        <!-- Scale Badges Legend -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 my-4">
+          <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+            <div class="flex items-center gap-2 font-bold text-xs text-amber-900">
+              <span class="px-2 py-0.5 rounded bg-amber-500 text-white font-mono">Scale</span>
+              Biến liên tục (10 biến)
+            </div>
+            <p class="text-[11px] text-amber-800 mt-1">Biểu tượng thước kẻ vàng. Toàn bộ đều lệch chuẩn (<em>p</em> &lt; 0,001) ➔ dùng Median (IQR).</p>
+          </div>
+          <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200">
+            <div class="flex items-center gap-2 font-bold text-xs text-indigo-900">
+              <span class="px-2 py-0.5 rounded bg-indigo-600 text-white font-mono">Ordinal</span>
+              Biến thứ bậc (3 biến)
+            </div>
+            <p class="text-[11px] text-indigo-800 mt-1">Biểu tượng cột bậc thang. Cần sắp thứ tự mức từ thấp đến cao trên JASP.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <div class="flex items-center gap-2 font-bold text-xs text-emerald-900">
+              <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-mono">Nominal</span>
+              Biến định danh (18 biến)
+            </div>
+            <p class="text-[11px] text-emerald-800 mt-1">Biểu tượng 3 vòng tròn. Phân tích tần số <em>n</em> (%), kiểm định χ² hoặc Fisher.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200">
+            <div class="flex items-center gap-2 font-bold text-xs text-rose-900">
+              <span class="px-2 py-0.5 rounded bg-rose-600 text-white font-mono">Hằng số</span>
+              Phương sai = 0 (6 biến)
+            </div>
+            <p class="text-[11px] text-rose-800 mt-1">100% cùng một giá trị. Chỉ báo cáo tỷ lệ nền, cấm đưa vào so sánh/hồi quy.</p>
+          </div>
+        </div>
+
+        <div id="variables-grid" class="space-y-6 mt-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: FORMULAS STUDIO ==================== -->
+    <section id="section-formulas" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="text-lg font-bold text-slate-900">Kho Công Thức Tạo Biến Dẫn Xuất (JASP & Excel)</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">
+          Nhấn nút <strong>Sao chép công thức</strong> để dán trực tiếp vào chức năng <code class="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">+ Create Computed Column</code> trên JASP hoặc thanh công thức Excel.
+        </p>
+
+        <div id="formulas-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: QUALITY GUARDRAILS ==================== -->
+    <section id="section-rules" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="text-lg font-bold text-slate-900">Quy Tắc Kiểm Soát Sai Số Kỹ Thuật & Chuẩn Xuất Bản Quốc Tế</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">
+          4 chốt chặn phương pháp luận bắt buộc kiểm tra trước khi xuất bảng số liệu sang bài báo khoa học hoặc luận văn.
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+          <!-- Rule 1 -->
+          <div class="p-5 rounded-2xl border-2 border-rose-200 bg-rose-50/40">
+            <div class="flex items-center gap-2.5 mb-2">
+              <span class="w-8 h-8 rounded-xl bg-rose-600 text-white font-bold flex items-center justify-center text-sm">1</span>
+              <h3 class="font-bold text-rose-950 text-base">Tránh đa cộng tuyến tuyệt đối (Collinearity Trap)</h3>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed mb-3">
+              Tuyệt đối không đưa đồng thời các cặp biến phụ thuộc tuyến tính hoặc biến dẫn xuất từ nhau vào chung một mô hình hồi quy đa biến (Bước 10):
+            </p>
+            <ul class="space-y-1.5 text-xs text-slate-700 bg-white p-3.5 rounded-xl border border-rose-200/80">
+              <li class="flex items-start gap-2"><span class="text-rose-600 font-bold">✕</span> Không đưa cùng lúc <code class="font-mono text-rose-700">Chỉ_số_EF_percent</code> và <code class="font-mono text-rose-700">Chỉ_số_FS_percent</code> (vì EF tính từ FS qua công thức Teichholz).</li>
+              <li class="flex items-start gap-2"><span class="text-rose-600 font-bold">✕</span> Không đưa <code class="font-mono text-rose-700">SpO2_Tay_P</code> và <code class="font-mono text-rose-700">SpO2_Chân</code> cùng với <code class="font-mono text-rose-700">Chenh_SpO2_Scale</code>.</li>
+              <li class="flex items-start gap-2"><span class="text-rose-600 font-bold">✕</span> Không đưa <code class="font-mono text-rose-700">PFO</code> cùng với <code class="font-mono text-rose-700">Nhóm_PFO</code>.</li>
+              <li class="flex items-start gap-2 pt-1 border-t border-slate-100"><span class="text-emerald-600 font-bold">✓</span> Luôn kiểm tra chỉ số <strong>VIF &lt; 2,5</strong> trong bảng kết quả Logistic Regression.</li>
+            </ul>
+          </div>
+
+          <!-- Rule 2 -->
+          <div class="p-5 rounded-2xl border-2 border-amber-200 bg-amber-50/40">
+            <div class="flex items-center gap-2.5 mb-2">
+              <span class="w-8 h-8 rounded-xl bg-amber-500 text-white font-bold flex items-center justify-center text-sm">2</span>
+              <h3 class="font-bold text-amber-950 text-base">Không kiểm định biến cấu thành bệnh với TBS_Binary</h3>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed mb-3">
+              Các biến tổn thương giải phẫu chính là thành phần định nghĩa nên biến kết cục <code class="font-mono text-amber-800">TBS_Binary</code> (nên 100% bằng <code class="font-mono">Không / Đã đóng</code> ở nhóm <code class="font-mono">TBS_Binary = 0</code>):
+            </p>
+            <div class="bg-white p-3.5 rounded-xl border border-amber-200/80 text-xs text-slate-700 space-y-2">
+              <p><strong>Danh sách biến cấu thành:</strong> <code class="font-mono text-slate-800">PFO</code>, <code class="font-mono text-slate-800">Nhóm_PFO</code>, <code class="font-mono text-slate-800">ASD</code>, <code class="font-mono text-slate-800">VSD</code>, <code class="font-mono text-slate-800">Hẹp_Van_ĐMP</code>, <code class="font-mono text-slate-800">Bất_thường_cung_eo_ĐMC</code>, <code class="font-mono text-slate-800">LSVC</code>, <code class="font-mono text-slate-800">Trạng_thái_PDA</code>, <code class="font-mono text-slate-800">Chiều_dòng_thông</code>.</p>
+              <p class="text-amber-900 font-medium">➔ Chỉ trình bày tỷ lệ các biến này ở <strong>Bảng 1 (Bước 4)</strong> và so sánh phân tầng 3 mức độ ở <strong>Bảng 3 (Bước 6)</strong>, không chạy kiểm định 2 nhóm ở Bước 5.</p>
+            </div>
+          </div>
+
+          <!-- Rule 3 -->
+          <div class="p-5 rounded-2xl border-2 border-teal-200 bg-teal-50/40">
+            <div class="flex items-center gap-2.5 mb-2">
+              <span class="w-8 h-8 rounded-xl bg-teal-600 text-white font-bold flex items-center justify-center text-sm">3</span>
+              <h3 class="font-bold text-teal-950 text-base">Chuẩn hóa hiển thị trị số <em>p</em> & Bảng 2 × 2 vs. 3 × 2</h3>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed mb-3">
+              Đảm bảo độ chính xác số học trên <strong>JASP 0.99.0</strong> theo chuẩn tạp chí y khoa quốc tế (NEJM / JAMA / APA):
+            </p>
+            <ul class="space-y-1.5 text-xs text-slate-700 bg-white p-3.5 rounded-xl border border-teal-200/80">
+              <li class="flex items-start gap-2"><span class="text-teal-600 font-bold">•</span> Vào <strong>☰ ➔ Preferences ➔ Results</strong> trên JASP 0.99.0 để bật hiển thị trị số <em>p</em> chính xác (<em>Exact p-values</em>) và cố định 3–4 chữ số thập phân.</li>
+              <li class="flex items-start gap-2"><span class="text-teal-600 font-bold">•</span> Tách riêng bảng 2 × 2 (Bước 5A — bật <strong>Odds ratio</strong>) và bảng 3 × 2 (Bước 5B — tắt <strong>Odds ratio</strong>) để tránh cảnh báo <em>"Odds ratio restricted to 2x2 tables"</em>.</li>
+              <li class="flex items-start gap-2"><span class="text-teal-600 font-bold">•</span> Trong hậu kiểm <strong>Dunn</strong> (Bước 6), JASP mặc định xuất trị số <em>p</em> một phía (xem chú thích chân bảng); nhân đôi nếu cần đối chiếu kiểm định hai phía.</li>
+            </ul>
+          </div>
+
+          <!-- Rule 4 -->
+          <div class="p-5 rounded-2xl border-2 border-indigo-200 bg-indigo-50/40">
+            <div class="flex items-center gap-2.5 mb-2">
+              <span class="w-8 h-8 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center text-sm">4</span>
+              <h3 class="font-bold text-indigo-950 text-base">Bảo toàn tính tái lập trên JASP 0.99.0</h3>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed mb-3">
+              Tận dụng tính năng quản lý không gian làm việc của JASP 0.99.0 để bảo vệ dữ liệu và kết quả:
+            </p>
+            <ul class="space-y-1.5 text-xs text-slate-700 bg-white p-3.5 rounded-xl border border-indigo-200/80">
+              <li class="flex items-start gap-2"><span class="text-indigo-600 font-bold">•</span> Lưu toàn bộ phiên làm việc thành một tệp <code class="font-mono text-indigo-700">.jasp</code> duy nhất (JASP 0.99.0 có sẵn cơ chế <strong>Auto-save & Recovery</strong> tự động khôi phục nếu đóng đột ngột).</li>
+              <li class="flex items-start gap-2"><span class="text-indigo-600 font-bold">•</span> Khi chạy phân tích độ nhạy (Bước 11), nhấp biểu tượng dấu cộng màu xanh <strong>(+) Duplicate this analysis</strong> ở góc trên bên phải mỗi khối kết quả để nhân bản nguyên cấu hình và chỉ thay biến kết cục.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== DATA DEFINITIONS (JASP v0.99.0) ====================
+    const STEPS_DATA = [
+      {
+        id: 1,
+        code: "Bước 1",
+        title: "Tiền xử lý cấu trúc, hiệu chỉnh thang đo & tạo biến dẫn xuất",
+        enTitle: "Data Hygiene, Scale Calibration & Feature Engineering (JASP 0.99.0)",
+        modeCategory: "general",
+        modeBadge: "Áp dụng chung cho toàn bộ bảng dữ liệu (N = 631)",
+        modeColor: "bg-blue-50 text-blue-700 border-blue-200",
+        purpose: "Khắc phục lỗi công thức bảng Excel (Table2) ở cột Chênh_SpO2 khiến JASP 0.99.0 hiểu nhầm là chuỗi văn bản (Nominal Text) và khóa chức năng Scale; gán chính xác bản chất toán học của 40 biến; tạo biến Chenh_SpO2_Scale chuẩn xác, biến nhị phân hóa bệnh tim bẩm sinh nặng (CCHD_Binary) và biến kết cục phân tích độ nhạy (TBS_Thuc_Thu).",
+        variables: [
+          { name: "Toàn bộ 40 biến (Sheet1)", scale: "all" },
+          { name: "Chenh_SpO2_Scale", scale: "scale", isNew: true },
+          { name: "CCHD_Binary", scale: "nominal", isNew: true },
+          { name: "TBS_Thuc_Thu", scale: "nominal", isNew: true }
+        ],
+        jaspPath: ["☰ ➔ Open ➔ Computer", "Dữ liệu NCKH.xlsx (Sheet1)", "+ Create Computed Column"],
+        actions: [
+          {
+            label: "Nạp dữ liệu vào JASP 0.99.0",
+            detail: "Mở JASP 0.99.0 ➔ nhấn biểu tượng <strong>☰</strong> góc trái trên ➔ <strong>Open</strong> ➔ <strong>Computer</strong> ➔ <strong>Browse</strong> ➔ chọn <code>Dữ liệu NCKH.xlsx</code> ➔ chọn <code>Sheet1</code>."
+          },
+          {
+            label: "Tạo biến Chenh_SpO2_Scale",
+            detail: "Trên bảng dữ liệu, nhấn dấu <strong>+</strong> ở đầu cột ngoài cùng bên phải (<em>Create Computed Column</em>) ➔ đặt tên <code>Chenh_SpO2_Scale</code>, chọn kiểu <strong>Scale</strong> ➔ nhấn <strong>Create</strong> ➔ nhập công thức <code>SpO2_Tay_P - SpO2_Chân</code> ➔ nhấn <strong>Compute column</strong>."
+          },
+          {
+            label: "Chuẩn hóa thang đo & thứ tự nhãn (nhấp biểu tượng đầu cột)",
+            detail: "• <strong>Scale (thước kẻ vàng):</strong> <code>Tuổi_mẹ</code>, <code>Cân_nặng_kg</code>, <code>Thời_điểm_TS_ngày</code>, <code>SpO2_Tay_P</code>, <code>SpO2_Chân</code>, <code>Chenh_SpO2_Scale</code>, <code>Kích_thước_PDA_mm</code>, <code>Chỉ_số_EF_percent</code>, <code>Chỉ_số_FS_percent</code>, <code>Áp_lực_ĐMP_PAPs</code>.<br>• <strong>Ordinal (cột bậc thang):</strong> <code>Điểm_Apgar</code>, <code>Nhóm_PFO</code>, <code>Mức_độ_TBS</code> (nhấp vào <em>tên chữ</em> của cột để mở hộp thoại nhãn và dùng nút <strong>Move up / Move down</strong> xếp đúng thứ tự: <code>Không mắc</code> ➔ <code>TBS nhẹ</code> ➔ <code>TBS nặng (CCHD)</code>).<br>• <strong>Nominal (3 vòng tròn):</strong> <code>TBS_Binary</code> và các biến phân loại còn lại (giữ nguyên <em>Nominal Text</em> chữ <code>a</code> cho cột <code>Kết_luận_SpO2</code>)."
+          },
+          {
+            label: "Tạo biến CCHD_Binary & TBS_Thuc_Thu",
+            detail: "Nhấn <strong>+</strong> tạo <code>CCHD_Binary</code> (kiểu <strong>Nominal</strong>, công thức <code>ifElse(Mức_độ_TBS == \"TBS nặng (CCHD)\", 1, 0)</code>) và <code>TBS_Thuc_Thu</code> (kiểu <strong>Nominal</strong>, ra <em>n = 42</em> ca dị tật cấu trúc thực thụ hoặc còn PDA > 3 ngày; xem tab <em>Công Thức</em> để sao chép nhanh)."
+          }
+        ]
+      },
+      {
+        id: 2,
+        code: "Bước 2",
+        title: "Kiểm định phân phối chuẩn, độ lệch & giá trị ngoại lai",
+        enTitle: "Distributional Normality, Skewness/Kurtosis & Outlier Audit",
+        modeCategory: "split",
+        modeBadge: "Chạy 2 lượt: Lượt 1 Chung toàn mẫu (N = 631) • Lượt 2 Chia tách từng nhóm (Split = Mức_độ_TBS)",
+        modeColor: "bg-purple-50 text-purple-700 border-purple-200",
+        purpose: "Đánh giá xem các biến số liên tục có tuân theo phân phối chuẩn Gauss hay không bằng kiểm định Shapiro-Wilk (W) kết hợp biểu đồ Q-Q plot và độ bất đối xứng (Skewness)/độ nhọn (Kurtosis). Trên tập dữ liệu này, toàn bộ 10 biến liên tục đều lệch chuẩn (p < 0,001), là cơ sở bắt buộc để dùng Trung vị (IQR) và kiểm định phi tham số.",
+        variables: [
+          { name: "Tuổi_mẹ", scale: "scale" },
+          { name: "Cân_nặng_kg", scale: "scale" },
+          { name: "Thời_điểm_TS_ngày", scale: "scale" },
+          { name: "SpO2_Tay_P", scale: "scale" },
+          { name: "SpO2_Chân", scale: "scale" },
+          { name: "Chenh_SpO2_Scale", scale: "scale" },
+          { name: "Kích_thước_PDA_mm", scale: "scale" },
+          { name: "Chỉ_số_EF_percent", scale: "scale" },
+          { name: "Chỉ_số_FS_percent", scale: "scale" },
+          { name: "Áp_lực_ĐMP_PAPs", scale: "scale" },
+          { name: "Mức_độ_TBS (Split)", scale: "ordinal" }
+        ],
+        jaspPath: ["Descriptives", "Descriptive Statistics", "Statistics • Basic plots • Customizable plots"],
+        actions: [
+          {
+            label: "Chọn công cụ & nhập biến",
+            detail: "Trên thanh công cụ JASP 0.99.0, chọn <strong>Descriptives</strong> ➔ <strong>Descriptive Statistics</strong>. Kéo 10 biến liên tục vào <strong>Variables</strong>; để trống <strong>Split</strong> cho <em>Lượt 1 (chung)</em>, sau đó kéo <code>Mức_độ_TBS</code> vào <strong>Split</strong> cho <em>Lượt 2 (từng nhóm)</em>."
+          },
+          {
+            label: "Chọn chỉ số trong mục Statistics",
+            detail: "Mở mục <strong>Statistics</strong>: tích chọn <strong>Mean</strong>, <strong>Std. deviation</strong>, <strong>Median</strong>, <strong>IQR</strong>, <strong>Quartiles</strong> (xuất Q1/Q3), <strong>Minimum</strong>, <strong>Maximum</strong>, <strong>Skewness</strong>, <strong>Kurtosis</strong>, và <strong>Shapiro-Wilk</strong>."
+          },
+          {
+            label: "Vẽ biểu đồ trong Basic plots & Customizable plots",
+            detail: "• Mở mục <strong>Basic plots</strong>: tích chọn <strong>Distribution plots</strong> và <strong>Q-Q plots</strong>.<br>• Mở mục <strong>Customizable plots</strong>: tích chọn <strong>Boxplots</strong> (và tích <strong>Jitter element</strong> / <strong>Label outliers</strong> để soi điểm ngoại lai).<br><strong>Cách đọc:</strong> Khi <code>Shapiro-Wilk p &lt; 0,05</code> và các điểm trên Q-Q plot lệch khỏi đường chéo chuẩn, kết luận lệch chuẩn và ưu tiên báo cáo <strong>Median (IQR)</strong>."
+          }
+        ]
+      },
+      {
+        id: 3,
+        code: "Bước 3",
+        title: "Trực quan hóa phân phối mật độ, tứ phân vị & điểm dữ liệu (Raincloud Plots)",
+        enTitle: "Distribution Density, Quartile & Raw Data Visualization — Raincloud Plots",
+        modeCategory: "split",
+        modeBadge: "Chia tách từng nhóm trên cùng 1 khung biểu đồ (Primary Factor)",
+        modeColor: "bg-purple-50 text-purple-700 border-purple-200",
+        purpose: "Trực quan hóa đồng thời đường mật độ (cloud), hộp tứ phân vị (boxplot) và từng cá thể bệnh nhi thực tế (raindrops) theo từng nhóm bệnh; giúp nhìn rõ sự chồng lấn, phân tán và các giá trị ngoại lai.",
+        variables: [
+          { name: "Áp_lực_ĐMP_PAPs", scale: "scale" },
+          { name: "Cân_nặng_kg", scale: "scale" },
+          { name: "Thời_điểm_TS_ngày", scale: "scale" },
+          { name: "Chenh_SpO2_Scale", scale: "scale" },
+          { name: "Chỉ_số_EF_percent", scale: "scale" },
+          { name: "Chỉ_số_FS_percent", scale: "scale" },
+          { name: "Kích_thước_PDA_mm", scale: "scale" },
+          { name: "Mức_độ_TBS", scale: "ordinal" },
+          { name: "TBS_Binary", scale: "nominal" }
+        ],
+        jaspPath: ["Descriptives", "Raincloud Plots", "Dependent Variables • Primary Factor"],
+        actions: [
+          {
+            label: "Mở module Raincloud Plots trên JASP 0.99.0",
+            detail: "Vào thanh công cụ <strong>Descriptives</strong> ➔ chọn <strong>Raincloud Plots</strong> (mục nằm ngay dưới <em>Descriptive Statistics</em>)."
+          },
+          {
+            label: "Gán biến vào Dependent Variables & Primary Factor",
+            detail: "Đưa biến liên tục cần khảo sát vào ô <strong>Dependent Variables</strong>. Đưa <code>Mức_độ_TBS</code> (hoặc <code>TBS_Binary</code>) vào ô <strong>Primary Factor</strong> (có thể đưa thêm <code>Tuổi_thai</code> vào ô <strong>Secondary Factor</strong> nếu muốn tách tầng theo tuổi thai)."
+          },
+          {
+            label: "Tùy chỉnh hiển thị & xuất hình",
+            detail: "Trong các mục tùy chỉnh bên dưới (<em>Cloud</em>, <em>Box</em>, <em>Points / Raindrops</em>), giữ hiển thị đồng thời cả 3 thành phần (có thể tích <strong>Horizontal orientation</strong> để xoay ngang cho dễ đọc nhãn nhóm), sau đó nhấp mũi tên góc trên biểu đồ chọn <strong>Save Image As</strong> (PNG/EPS độ phân giải cao)."
+          }
+        ]
+      },
+      {
+        id: 4,
+        code: "Bước 4",
+        title: "Thống kê mô tả dịch tễ học & kiểu hình siêu âm toàn mẫu (Bảng 1)",
+        enTitle: "STROBE Baseline Cohort & Echocardiographic Phenotype Characterization",
+        modeCategory: "general",
+        modeBadge: "Phân tích chung toàn mẫu (N = 631) — để trống ô Split (tách riêng 3 nhóm biến)",
+        modeColor: "bg-blue-50 text-blue-700 border-blue-200",
+        purpose: "Mô tả đặc điểm nền của toàn bộ đoàn hệ N = 631 bệnh nhi theo chuẩn STROBE: báo cáo Median (IQR) kèm Mean ± SD cho Nhóm 1 (lưu ý Kích_thước_PDA_mm chỉ có ở n = 90 ca còn PDA); báo cáo n và Valid Percent (%) cho Nhóm 2; ghi nhận tỷ lệ 100% (631/631) cho Nhóm 3 biến hằng số (không đưa vào kiểm định suy diễn).",
+        variables: [
+          { name: "Nhóm 1: 10 biến liên tục", scale: "scale" },
+          { name: "Nhóm 2: 21 biến phân loại & thứ bậc", scale: "nominal" },
+          { name: "Nhóm 3: 6 biến hằng số 100%", scale: "const" }
+        ],
+        jaspPath: ["Descriptives", "Descriptive Statistics (Split trống)", "Frequency tables"],
+        actions: [
+          {
+            label: "Nhóm 1 — 10 biến liên tục (Scale)",
+            detail: "Vào <strong>Descriptives</strong> ➔ <strong>Descriptive Statistics</strong> (để trống <strong>Split</strong>). Kéo 10 biến liên tục (<code>Tuổi_mẹ</code>, <code>Cân_nặng_kg</code>, <code>Thời_điểm_TS_ngày</code>, <code>SpO2_Tay_P</code>, <code>SpO2_Chân</code>, <code>Chenh_SpO2_Scale</code>, <code>Kích_thước_PDA_mm</code>, <code>Chỉ_số_EF_percent</code>, <code>Chỉ_số_FS_percent</code>, <code>Áp_lực_ĐMP_PAPs</code>) vào <strong>Variables</strong>, tích <strong>Mean</strong>, <strong>Std. deviation</strong>, <strong>Median</strong>, <strong>IQR</strong>, <strong>Quartiles</strong>, <strong>Minimum</strong>, <strong>Maximum</strong>. Lưu ý <code>Kích_thước_PDA_mm</code> có <code>Valid = 90</code>, <code>Missing = 541</code>."
+          },
+          {
+            label: "Nhóm 2 — 21 biến phân loại & thứ bậc có biến thiên",
+            detail: "Kéo 21 biến (<code>PP_thụ_thai</code>, <code>Bệnh_lý_thai_kỳ</code>, <code>SA_tim_thai</code>, <code>Giới_tính</code>, <code>Tuổi_thai</code>, <code>PP_sinh</code>, <code>Điểm_Apgar</code>, <code>Âm_thổi</code>, <code>Situs</code>, <code>PFO</code>, <code>Nhóm_PFO</code>, <code>ASD</code>, <code>VSD</code>, <code>Hẹp_Van_ĐMP</code>, <code>Bất_thường_cung_eo_ĐMC</code>, <code>LSVC</code>, <code>Trạng_thái_PDA</code>, <code>Cung_ĐMC</code>, <code>Chiều_dòng_thông</code>, <code>Mức_độ_TBS</code>, <code>TBS_Binary</code>) vào <strong>Variables</strong>, tích <strong>Frequency tables</strong> để đọc <em>Frequency (n)</em> và <strong>Valid Percent (%)</strong>."
+          },
+          {
+            label: "Nhóm 3 — 6 biến hằng số (100%)",
+            detail: "Kéo <code>Tiền_sử_gia_đình</code>, <code>Tím_trung_ương</code>, <code>Mạch_bẹn</code>, <code>Kết_luận_SpO2</code>, <code>Kết_nối_Nhĩ_Thất</code>, <code>Kết_nối_Thất_ĐĐM</code> vào <strong>Descriptive Statistics</strong> (tích <strong>Frequency tables</strong>) để xác nhận <code>631/631 (100%)</code>, sau đó loại khỏi các bước kiểm định suy diễn."
+          }
+        ]
+      },
+      {
+        id: 5,
+        code: "Bước 5",
+        title: "Phân tích so sánh hai nhóm nhị phân — Có TBS vs. Không mắc (Bảng 2)",
+        enTitle: "Bivariate Hypothesis Testing & Effect Size Estimation — Binary Outcome (5A • 5B • 5C)",
+        modeCategory: "compare2",
+        modeBadge: "So sánh 2 nhóm độc lập (TBS_Binary = 1 [n=423] vs. 0 [n=208]) — Tách 3 phần 5A, 5B, 5C",
+        modeColor: "bg-teal-50 text-teal-700 border-teal-200",
+        purpose: "Xác định yếu tố mẹ, thai kỳ, lâm sàng và huyết động khác biệt có ý nghĩa thống kê giữa 2 nhóm (Có TBS vs. Không mắc). Tách riêng bảng 2x2 (5A) và bảng 3x2 (5B) để xuất đúng Odds Ratio mà không gặp cảnh báo giới hạn bảng của JASP 0.99.0; dùng Fisher's Exact Test khi có ô kỳ vọng < 5 và Mann-Whitney U cho biến liên tục lệch chuẩn.",
+        variables: [
+          { name: "TBS_Binary (Nhóm)", scale: "nominal" },
+          { name: "5A: PP_thụ_thai", scale: "nominal" },
+          { name: "5A: SA_tim_thai", scale: "nominal" },
+          { name: "5A: Giới_tính", scale: "nominal" },
+          { name: "5A: Tuổi_thai", scale: "nominal" },
+          { name: "5A: PP_sinh", scale: "nominal" },
+          { name: "5A: Âm_thổi", scale: "nominal" },
+          { name: "5B: Bệnh_lý_thai_kỳ", scale: "nominal" },
+          { name: "5B: Điểm_Apgar", scale: "ordinal" },
+          { name: "5C: 9 biến liên tục", scale: "scale" }
+        ],
+        jaspPath: ["Frequencies ➔ Contingency Tables (5A & 5B)", "T-Tests ➔ Independent Samples T-Test (5C)"],
+        actions: [
+          {
+            label: "Phần 5A — Biến phân loại 2 mức (Bảng 2 × 2)",
+            detail: "1. Chọn <strong>Frequencies</strong> ➔ <strong>Contingency Tables</strong>.<br>2. Đưa 6 biến 2 mức (<code>PP_thụ_thai</code>, <code>SA_tim_thai</code>, <code>Giới_tính</code>, <code>Tuổi_thai</code>, <code>PP_sinh</code>, <code>Âm_thổi</code>) vào <strong>Rows</strong>; đưa <code>TBS_Binary</code> vào <strong>Columns</strong>.<br>3. Mở <strong>Cells</strong>: tích <strong>Observed</strong>, <strong>Expected</strong> (dưới <em>Counts</em>), và <strong>Column</strong> (dưới <em>Percentages</em>).<br>4. Mở <strong>Statistics</strong>: tích <strong>χ²</strong>, <strong>Fisher's exact test</strong> (bắt buộc cho <code>Âm_thổi</code> vì ô <code>Không mắc</code> = 0), <strong>Odds ratio</strong> (<em>2x2 tables only</em>, kèm 95% CI), và <strong>Phi and Cramer's V</strong>."
+          },
+          {
+            label: "Phần 5B — Biến phân loại 3 mức (Bảng 3 × 2)",
+            detail: "1. Mở một phân tích <strong>Contingency Tables</strong> riêng.<br>2. Đưa <code>Bệnh_lý_thai_kỳ</code> và <code>Điểm_Apgar</code> vào <strong>Rows</strong>; đưa <code>TBS_Binary</code> vào <strong>Columns</strong>.<br>3. Mở <strong>Cells</strong>: tích <strong>Observed</strong>, <strong>Expected</strong>, và <strong>Column</strong> percentages.<br>4. Mở <strong>Statistics</strong>: <strong>bỏ tích Odds ratio</strong> (tránh cảnh báo <em>restricted to 2x2 tables</em>), chỉ tích <strong>χ²</strong>, <strong>Fisher's exact test</strong> (dùng cho <code>Bệnh_lý_thai_kỳ</code> do E<sub>min</sub> = 0,66 &lt; 5), và <strong>Phi and Cramer's V</strong> (dùng χ² cho <code>Điểm_Apgar</code> do E<sub>min</sub> = 6,26 ≥ 5).<br><em>Mở rộng:</em> Nếu cần OR từng cặp cho biến 3 mức, chạy <strong>Regression ➔ Logistic Regression</strong> (<code>TBS_Binary</code> ở Dependent, biến 3 mức ở Factors)."
+          },
+          {
+            label: "Phần 5C — 9 biến định lượng liên tục",
+            detail: "1. Chọn <strong>T-Tests</strong> ➔ <strong>Independent Samples T-Test</strong>.<br>2. Đưa 9 biến liên tục (<code>Tuổi_mẹ</code>, <code>Cân_nặng_kg</code>, <code>Thời_điểm_TS_ngày</code>, <code>SpO2_Tay_P</code>, <code>SpO2_Chân</code>, <code>Chenh_SpO2_Scale</code>, <code>Chỉ_số_EF_percent</code>, <code>Chỉ_số_FS_percent</code>, <code>Áp_lực_ĐMP_PAPs</code>) vào <strong>Dependent Variables</strong>; đưa <code>TBS_Binary</code> vào <strong>Grouping Variable</strong>.<br>3. Ở mục <strong>Tests</strong>: tích chọn <strong>Mann-Whitney</strong> (chính) và <strong>Welch</strong> (đối chiếu).<br>4. Ở mục <strong>Additional Statistics</strong>: tích <strong>Location parameter</strong> (+ <strong>Confidence interval</strong>), <strong>Effect size</strong> (+ <strong>Confidence interval</strong> cho <em>r<sub>rb</sub></em>), và <strong>Descriptives</strong>."
+          }
+        ]
+      },
+      {
+        id: 6,
+        code: "Bước 6",
+        title: "Phân tích phân tầng 3 mức độ bệnh & Hậu kiểm đa so sánh (Bảng 3)",
+        enTitle: "Multi-Group Severity Stratification & Family-Wise Error Rate Control",
+        modeCategory: "compare3",
+        modeBadge: "So sánh 3 nhóm mức độ bệnh (Không mắc [208] • TBS nhẹ [411] • CCHD [12]) + Hậu kiểm từng cặp",
+        modeColor: "bg-amber-50 text-amber-800 border-amber-200",
+        purpose: "Phân biệt đặc điểm lâm sàng và siêu âm của nhóm TBS nặng (CCHD, n=12) so với TBS nhẹ (n=411) và Không mắc (n=208). Áp dụng Kruskal-Wallis (H) kết hợp hậu kiểm Dunn (hiệu chỉnh Holm hoặc Bonferroni) để kiểm soát sai lầm loại I khi so sánh từng cặp, và dùng Fisher's exact test cho biến phân loại.",
+        variables: [
+          { name: "Mức_độ_TBS (Nhóm)", scale: "ordinal" },
+          { name: "8 biến liên tục (gồm Kích_thước_PDA_mm)", scale: "scale" },
+          { name: "12 biến phân loại & kiểu hình tổn thương", scale: "nominal" }
+        ],
+        jaspPath: ["ANOVA ➔ ANOVA ➔ Nonparametrics & Post Hoc Tests", "Frequencies ➔ Contingency Tables"],
+        actions: [
+          {
+            label: "A. Biến liên tục (Kruskal-Wallis + Hậu kiểm Dunn)",
+            detail: "1. Chọn <strong>ANOVA</strong> ➔ <strong>ANOVA</strong>.<br>2. Kéo biến liên tục (<code>Tuổi_mẹ</code>, <code>Cân_nặng_kg</code>, <code>Thời_điểm_TS_ngày</code>, <code>Chenh_SpO2_Scale</code>, <code>Kích_thước_PDA_mm</code> trên n=90, <code>Chỉ_số_EF_percent</code>, <code>Chỉ_số_FS_percent</code>, <code>Áp_lực_ĐMP_PAPs</code>) vào <strong>Dependent Variable</strong>; kéo <code>Mức_độ_TBS</code> vào <strong>Fixed Factors</strong>.<br>3. Mở <strong>Nonparametrics</strong>: đưa <code>Mức_độ_TBS</code> vào <strong>Kruskal-Wallis Test</strong>.<br>4. Mở <strong>Post Hoc Tests</strong>: đưa <code>Mức_độ_TBS</code> sang khung phải ➔ dưới mục <strong>Type</strong> tích chọn <strong>Dunn</strong>, dưới mục <strong>Correction</strong> tích chọn <strong>Holm</strong> (hoặc <strong>Bonferroni</strong>). <em>Lưu ý JASP 0.99.0:</em> Bảng Dunn hiển thị trị số <em>p</em> một phía mặc định (nhân đôi nếu báo cáo <em>p</em> hai phía)."
+          },
+          {
+            label: "B. Biến phân loại (Fisher's Exact Test)",
+            detail: "1. Chọn <strong>Frequencies</strong> ➔ <strong>Contingency Tables</strong>.<br>2. Đưa biến phân loại (<code>PP_thụ_thai</code>, <code>SA_tim_thai</code>, <code>Tuổi_thai</code>, <code>Điểm_Apgar</code>, <code>Âm_thổi</code>, <code>PFO</code>, <code>Nhóm_PFO</code>, <code>ASD</code>, <code>VSD</code>, <code>Bất_thường_cung_eo_ĐMC</code>, <code>Trạng_thái_PDA</code>, <code>Chiều_dòng_thông</code>) vào <strong>Rows</strong>, đưa <code>Mức_độ_TBS</code> vào <strong>Columns</strong>.<br>3. Mở <strong>Statistics</strong>: tích <strong>Fisher's exact test</strong> (bắt buộc vì nhóm CCHD chỉ có 12 ca) và <strong>Column</strong> percentages."
+          }
+        ]
+      },
+      {
+        id: 7,
+        code: "Bước 7",
+        title: "Đánh giá hiệu năng chẩn đoán & sàng lọc theo chuẩn STARD 2015",
+        enTitle: "Diagnostic Accuracy, ROC-AUC & Optimal Cutoff Analysis",
+        modeCategory: "model",
+        modeBadge: "Đánh giá riêng từng test sàng lọc đối chiếu với từng tiêu chuẩn vàng (TBS_Binary & CCHD_Binary)",
+        modeColor: "bg-rose-50 text-rose-700 border-rose-200",
+        purpose: "Lượng hóa giá trị sàng lọc của siêu âm tim thai tiền sản, âm thổi tim và chênh lệch SpO2 trong phát hiện TBS chung và CCHD qua Độ nhạy (Sensitivity), Độ đặc hiệu (Specificity), Giá trị dự đoán dương (PPV), Giá trị dự đoán âm (NPV) và diện tích dưới đường cong ROC (AUC).",
+        variables: [
+          { name: "SA_tim_thai (Test)", scale: "nominal" },
+          { name: "Âm_thổi (Test)", scale: "nominal" },
+          { name: "Chenh_SpO2_Scale (Test)", scale: "scale" },
+          { name: "SpO2_Tay_P / SpO2_Chân", scale: "scale" },
+          { name: "TBS_Binary (Chuẩn vàng 1)", scale: "nominal" },
+          { name: "CCHD_Binary (Chuẩn vàng 2)", scale: "nominal" }
+        ],
+        jaspPath: ["Frequencies ➔ Contingency Tables", "Regression ➔ Logistic Regression ➔ Performance diagnostics"],
+        actions: [
+          {
+            label: "1. Tính Sensitivity, Specificity, PPV, NPV cho test nhị phân",
+            detail: "Vào <strong>Frequencies</strong> ➔ <strong>Contingency Tables</strong>. Đưa từng test (<code>SA_tim_thai</code> hoặc <code>Âm_thổi</code>) vào <strong>Rows</strong>, đưa tiêu chuẩn vàng (<code>TBS_Binary</code> hoặc <code>CCHD_Binary</code>) vào <strong>Columns</strong>. Mở <strong>Cells</strong>: tích <strong>Column</strong> percentages (đọc Độ nhạy & Độ đặc hiệu) và <strong>Row</strong> percentages (đọc PPV & NPV)."
+          },
+          {
+            label: "2. Phân tích đường cong ROC & AUC cho Chenh_SpO2_Scale",
+            detail: "Vào <strong>Regression</strong> ➔ <strong>Logistic Regression</strong>. Đưa <code>TBS_Binary</code> (hoặc <code>CCHD_Binary</code>) vào <strong>Dependent Variable</strong>, đưa <code>Chenh_SpO2_Scale</code> vào <strong>Covariates</strong>. Mở <strong>Statistics</strong> ➔ tìm nhóm <strong>Performance diagnostics</strong> ➔ tích <strong>Confusion matrix</strong>, <strong>ROC curve</strong>, và <strong>Area under curve (AUC)</strong>."
+          }
+        ]
+      },
+      {
+        id: 8,
+        code: "Bước 8",
+        title: "Phân tích tương quan huyết động học & cấu trúc tổn thương",
+        enTitle: "Non-Parametric Hemodynamic & Morphometric Correlation Matrix",
+        modeCategory: "general",
+        modeBadge: "Ma trận tương quan chung từng cặp biến (trên toàn mẫu hoặc n = 90 ca có Kích_thước_PDA_mm)",
+        modeColor: "bg-blue-50 text-blue-700 border-blue-200",
+        purpose: "Kiểm tra mối liên hệ sinh lý bệnh giữa kích thước luồng thông (Kích_thước_PDA_mm, Nhóm_PFO) với áp lực động mạch phổi (Áp_lực_ĐMP_PAPs), chức năng thất trái (Chỉ_số_EF_percent, Chỉ_số_FS_percent) và tuổi sau sinh (Thời_điểm_TS_ngày) bằng Spearman (ρ) và Kendall's tau-b (τb).",
+        variables: [
+          { name: "Thời_điểm_TS_ngày", scale: "scale" },
+          { name: "Kích_thước_PDA_mm", scale: "scale" },
+          { name: "Nhóm_PFO", scale: "ordinal" },
+          { name: "Áp_lực_ĐMP_PAPs", scale: "scale" },
+          { name: "Chỉ_số_EF_percent", scale: "scale" },
+          { name: "Chỉ_số_FS_percent", scale: "scale" },
+          { name: "Cân_nặng_kg", scale: "scale" }
+        ],
+        jaspPath: ["Regression", "Correlation", "Sample Correlation Coefficient & Plots"],
+        actions: [
+          {
+            label: "Thiết lập ma trận tương quan phi tham số",
+            detail: "Chọn <strong>Regression</strong> ➔ <strong>Correlation</strong>. Kéo toàn bộ 7 biến cần khảo sát vào <strong>Variables</strong>."
+          },
+          {
+            label: "Chọn hệ số tương quan & biểu đồ phân tán",
+            detail: "Trong mục <strong>Sample Correlation Coefficient</strong>: bỏ chọn Pearson, tích chọn <strong>Spearman</strong> (ρ) và <strong>Kendall's tau-b</strong> (τ<sub>b</sub>, tối ưu khi có nhiều giá trị đồng hạng). Trong <strong>Additional Options</strong>: tích <strong>Report significance</strong>, <strong>Flag significant correlations</strong>, <strong>Confidence intervals</strong> (95%); mở <strong>Plots</strong> tích <strong>Scatter plots</strong>."
+          }
+        ]
+      },
+      {
+        id: 9,
+        code: "Bước 9",
+        title: "Phân tích phân nhóm theo tuổi thai & cửa sổ tầm soát sau sinh",
+        enTitle: "Subgroup & Effect Modification Analysis by Gestational Age & Postnatal Window",
+        modeCategory: "split",
+        modeBadge: "Chia tách từng tầng phụ (Thiếu tháng vs. Đủ tháng • ≤ 3 ngày vs. > 3 ngày) qua Layers / Fixed Factors",
+        modeColor: "bg-purple-50 text-purple-700 border-purple-200",
+        purpose: "Đánh giá tỷ lệ còn ống động mạch (Trạng_thái_PDA), kích thước ống (Kích_thước_PDA_mm) và áp lực phổi (Áp_lực_ĐMP_PAPs) theo tuổi thai và thời điểm tầm soát sau sinh, giúp tách biệt tuần hoàn chuyển tiếp sinh lý với tổn thương thực thể.",
+        variables: [
+          { name: "Tuổi_thai (Tầng)", scale: "nominal" },
+          { name: "Cua_So_TS_3Ngay (Tầng)", scale: "nominal", isNew: true },
+          { name: "Trạng_thái_PDA", scale: "nominal" },
+          { name: "Mức_độ_TBS", scale: "ordinal" },
+          { name: "Kích_thước_PDA_mm", scale: "scale" },
+          { name: "Áp_lực_ĐMP_PAPs", scale: "scale" }
+        ],
+        jaspPath: ["+ Create Computed Column", "Frequencies ➔ Contingency Tables (Layers)", "ANOVA ➔ Interaction"],
+        actions: [
+          {
+            label: "1. Tạo biến cửa sổ thời gian Cua_So_TS_3Ngay",
+            detail: "Nhấn <strong>+</strong> tạo biến <code>Cua_So_TS_3Ngay</code> (kiểu <strong>Nominal</strong>, công thức <code>ifElse(Thời_điểm_TS_ngày &lt;= 3, \"≤ 3 ngày\", \"&gt; 3 ngày\")</code>)."
+          },
+          {
+            label: "2. Bảng chéo phân tầng (Layered Contingency Table)",
+            detail: "Vào <strong>Frequencies</strong> ➔ <strong>Contingency Tables</strong> ➔ đưa <code>Trạng_thái_PDA</code> vào <strong>Rows</strong>, <code>Mức_độ_TBS</code> vào <strong>Columns</strong>, đưa <code>Tuổi_thai</code> (hoặc <code>Cua_So_TS_3Ngay</code>) vào <strong>Layers</strong> ➔ tích <strong>χ²</strong>, <strong>Fisher's exact test</strong>, và <strong>Phi and Cramer's V</strong>."
+          },
+          {
+            label: "3. Phân tích yếu tố & hiệu ứng tương tác (Interaction)",
+            detail: "Vào <strong>ANOVA</strong> ➔ <strong>ANOVA</strong> ➔ đưa <code>Áp_lực_ĐMP_PAPs</code> vào <strong>Dependent Variable</strong>, đưa <code>Tuổi_thai</code> và <code>Trạng_thái_PDA</code> vào <strong>Fixed Factors</strong> để đọc hiệu ứng chính và thành phần tương tác (<code>Tuổi_thai ✻ Trạng_thái_PDA</code>)."
+          }
+        ]
+      },
+      {
+        id: 10,
+        code: "Bước 10",
+        title: "Hồi quy Logistic đa biến & Hiệu chỉnh phạt Firth (Bảng 4)",
+        enTitle: "Multivariable Confounder-Adjusted Logistic Regression & Firth's Penalized Likelihood",
+        modeCategory: "model",
+        modeBadge: "Chạy riêng 2 mô hình: 4A (Logistic Regression) & 4B (Generalized Linear Model bật phạt Firth)",
+        modeColor: "bg-rose-50 text-rose-700 border-rose-200",
+        purpose: "Kiểm soát đồng thời các biến gây nhiễu để xác định yếu tố tiên lượng độc lập qua Adjusted Odds Ratio (aOR) (Mô hình 4A cho TBS_Binary). Riêng với biến cố hiếm CCHD (n=12/631), sử dụng mô hình hồi quy tuyến tính tổng quát họ Nhị thức (Binomial/Logit) kèm hiệu chỉnh phạt Firth (Firth's Penalized Likelihood) trên JASP 0.99.0 để khử sai lệch mẫu nhỏ.",
+        variables: [
+          { name: "TBS_Binary (Mô hình 4A)", scale: "nominal" },
+          { name: "CCHD_Binary (Mô hình 4B)", scale: "nominal" },
+          { name: "Tuổi_mẹ", scale: "scale" },
+          { name: "Cân_nặng_kg", scale: "scale" },
+          { name: "Thời_điểm_TS_ngày", scale: "scale" },
+          { name: "Chenh_SpO2_Scale", scale: "scale" },
+          { name: "PP_thụ_thai", scale: "nominal" },
+          { name: "SA_tim_thai", scale: "nominal" },
+          { name: "Giới_tính", scale: "nominal" },
+          { name: "Tuổi_thai", scale: "nominal" },
+          { name: "PP_sinh", scale: "nominal" },
+          { name: "Âm_thổi", scale: "nominal" }
+        ],
+        jaspPath: ["Regression ➔ Logistic Regression (4A)", "Regression ➔ Generalized Linear Model ➔ Binomial/Logit + Firth (4B)"],
+        actions: [
+          {
+            label: "Mô hình 4A — Hồi quy Logistic đa biến cho TBS_Binary",
+            detail: "Chọn <strong>Regression</strong> ➔ <strong>Logistic Regression</strong>. Đưa <code>TBS_Binary</code> vào <strong>Dependent Variable</strong>; đưa các biến liên tục vào <strong>Covariates</strong> và biến phân loại vào <strong>Factors</strong>."
+          },
+          {
+            label: "Chỉ số chẩn đoán mô hình 4A cần tích chọn",
+            detail: "Mở <strong>Statistics</strong>: tích <strong>Estimates</strong>, <strong>Odds ratios</strong>, <strong>Confidence intervals</strong> (95%), <strong>Wald test</strong>, <strong>Collinearity diagnostics</strong> (kiểm tra <code>VIF &lt; 2,5</code>), <strong>Hosmer-Lemeshow</strong>, và <strong>Nagelkerke R²</strong>."
+          },
+          {
+            label: "Mô hình 4B — Hồi quy phạt Firth cho biến hiếm CCHD_Binary (n=12) trên JASP 0.99.0",
+            detail: "Trên JASP 0.99.0, chức năng phạt Firth nằm trong <strong>Regression</strong> ➔ <strong>Generalized Linear Model</strong>:<br>1. Chọn <strong>Family: Binomial</strong> và <strong>Link: Logit</strong>.<br>2. Đưa <code>CCHD_Binary</code> vào <strong>Dependent Variable</strong>; đưa biến liên tục vào <strong>Covariates</strong> và biến phân loại vào <strong>Factors</strong>.<br>3. Mở mục <strong>Model / Estimation</strong> và bật tùy chọn <strong>Firth's penalized likelihood</strong> (bias reduction); mở <strong>Statistics</strong> tích <strong>Estimates</strong>, <strong>Exponentiated estimates (Odds ratios)</strong> và <strong>Confidence intervals (95%)</strong>."
+          }
+        ]
+      },
+      {
+        id: 11,
+        code: "Bước 11",
+        title: "Phân tích độ nhạy sinh lý chuyển tiếp sơ sinh",
+        enTitle: "Transitional Neonatal Circulation Sensitivity Analysis",
+        modeCategory: "model",
+        modeBadge: "Chạy riêng bộ phân tích đối chứng trên biến kết cục độ nhạy TBS_Thuc_Thu (n = 42)",
+        modeColor: "bg-rose-50 text-rose-700 border-rose-200",
+        purpose: "Kiểm chứng độ bền vững (robustness) của kết quả khi loại trừ lỗ bầu dục đơn độc và ống động mạch mở sớm ≤ 3 ngày tuổi, bảo vệ tính chặt chẽ của kết luận trước phản biện quốc tế.",
+        variables: [
+          { name: "TBS_Thuc_Thu (Kết cục độ nhạy)", scale: "nominal" },
+          { name: "Các biến độc lập từ Bước 5, 7, 10", scale: "all" }
+        ],
+        jaspPath: ["(+) Duplicate Bước 5", "(+) Duplicate Bước 7", "(+) Duplicate Bước 10"],
+        actions: [
+          {
+            label: "Nhân bản các phân tích cốt lõi bằng nút (+) màu xanh",
+            detail: "Trên khung kết quả bên phải của JASP 0.99.0, nhấp biểu tượng dấu cộng màu xanh <strong>(+) Duplicate this analysis</strong> tại góc trên bên phải của <strong>Bước 5</strong>, <strong>Bước 7</strong> và <strong>Bước 10</strong>."
+          },
+          {
+            label: "Thay thế biến kết cục & Đối chiếu độ ổn định",
+            detail: "Trong từng bản sao vừa nhân bản, thay <code>TBS_Binary</code> bằng <code>TBS_Thuc_Thu</code> (<em>n = 42</em>). Đối chiếu song song <code>p-value</code>, <code>aOR (95% CI)</code> và <code>AUC</code> giữa hai định nghĩa kết cục: nếu các yếu tố tiên lượng chủ chốt giữ nguyên chiều hướng và ý nghĩa thống kê, kết luận nghiên cứu được xác nhận là vững chắc."
+          }
+        ]
+      }
+    ];
+
+    const VARIABLES_GROUPS = [
+      {
+        groupTitle: "1. Nhóm biến định danh & mốc thời gian (3 biến — Không đưa vào kiểm định giả thuyết)",
+        badge: "Định danh / Ngày tháng",
+        badgeClass: "bg-slate-200 text-slate-800",
+        items: [
+          { name: "Mã_BN", scale: "ID", note: "Mã định danh duy nhất (631/631 ca, không trùng lặp)" },
+          { name: "Ngày_Sinh", scale: "Date", note: "Ngày sinh bệnh nhi (đã dùng tính Thời_điểm_TS_ngày)" },
+          { name: "Ngày_Siêu_Âm", scale: "Date", note: "Ngày thực hiện siêu âm tim sau sinh" }
+        ]
+      },
+      {
+        groupTitle: "2. Nhóm biến liên tục — Thang đo Scale (10 biến)",
+        badge: "Scale (Thước kẻ vàng)",
+        badgeClass: "bg-amber-100 text-amber-900 border border-amber-300",
+        items: [
+          { name: "Tuổi_mẹ", scale: "Scale", note: "Tuổi mẹ khi sinh (năm) • Lệch chuẩn (Shapiro p < 0,001)" },
+          { name: "Cân_nặng_kg", scale: "Scale", note: "Cân nặng lúc sinh (kg) • Lệch chuẩn (Shapiro p < 0,001)" },
+          { name: "Thời_điểm_TS_ngày", scale: "Scale", note: "Tuổi sau sinh lúc siêu âm (ngày), trung vị 2, max 90" },
+          { name: "SpO2_Tay_P", scale: "Scale", note: "Độ bão hòa oxy tay phải trước ống (%)" },
+          { name: "SpO2_Chân", scale: "Scale", note: "Độ bão hòa oxy chi dưới sau ống (%)" },
+          { name: "Chenh_SpO2_Scale", scale: "Scale (Tạo mới)", note: "Thay thế cột Chênh_SpO2 bị khóa công thức Table2" },
+          { name: "Kích_thước_PDA_mm", scale: "Scale", note: "Chỉ có giá trị ở n = 90 ca Còn PDA (khuyết cấu trúc n = 541)" },
+          { name: "Chỉ_số_EF_percent", scale: "Scale", note: "Phân suất tống máu thất trái (%) — Không gộp chung FS" },
+          { name: "Chỉ_số_FS_percent", scale: "Scale", note: "Phân suất co rút sợi cơ (%) — Không gộp chung EF" },
+          { name: "Áp_lực_ĐMP_PAPs", scale: "Scale", note: "Áp lực động mạch phổi tâm thu (mmHg), max 67" }
+        ]
+      },
+      {
+        groupTitle: "3. Nhóm biến phân loại & thứ bậc có độ biến thiên (21 biến — Nominal & Ordinal)",
+        badge: "Nominal & Ordinal",
+        badgeClass: "bg-emerald-100 text-emerald-900 border border-emerald-300",
+        items: [
+          { name: "PP_thụ_thai", scale: "Nominal", note: "TN (606) vs. IVF (25)" },
+          { name: "Bệnh_lý_thai_kỳ", scale: "Nominal", note: "3 mức: Bình thường (626), TSG (3), ĐTĐ (2) ➔ Dùng Fisher" },
+          { name: "SA_tim_thai", scale: "Nominal", note: "Có (445) vs. Không (186)" },
+          { name: "Giới_tính", scale: "Nominal", note: "Nữ (390) vs. Nam (241)" },
+          { name: "Tuổi_thai", scale: "Nominal", note: "Đủ tháng ≥37 tuần (581) vs. Thiếu tháng <37 tuần (50)" },
+          { name: "PP_sinh", scale: "Nominal", note: "Sinh mổ (582) vs. Sinh thường (49)" },
+          { name: "Điểm_Apgar", scale: "Ordinal", note: "3 mức thứ bậc: 6 (19), 7 (63), 8 (549)" },
+          { name: "Âm_thổi", scale: "Nominal", note: "Không (620) vs. Có (11) ➔ Dùng Fisher ở Bước 5A" },
+          { name: "Situs", scale: "Nominal", note: "Solitus (630) vs. Inversus (1)" },
+          { name: "Cung_ĐMC", scale: "Nominal", note: "Quai trái (630) vs. Quai phải (1)" },
+          { name: "PFO", scale: "Nominal", note: "Có (380) vs. Không (251)" },
+          { name: "Nhóm_PFO", scale: "Ordinal", note: "Không PFO (251), PFO ≤ 3mm (265), PFO > 3mm (115)" },
+          { name: "ASD", scale: "Nominal", note: "Thông liên nhĩ: Không (624) vs. Có (7)" },
+          { name: "VSD", scale: "Nominal", note: "Thông liên thất: Không (620) vs. Có (11)" },
+          { name: "Hẹp_Van_ĐMP", scale: "Nominal", note: "Không (629) vs. Có (2)" },
+          { name: "Bất_thường_cung_eo_ĐMC", scale: "Nominal", note: "Không (624) vs. Có (7)" },
+          { name: "LSVC", scale: "Nominal", note: "Tồn tại tĩnh mạch chủ trên trái: Không (629) vs. Có (2)" },
+          { name: "Trạng_thái_PDA", scale: "Nominal", note: "Đã đóng (541) vs. Còn PDA (90)" },
+          { name: "Chiều_dòng_thông", scale: "Nominal", note: "Trái - Phải (415), Không (214), Hai chiều (2)" },
+          { name: "Mức_độ_TBS", scale: "Ordinal", note: "Kết cục 3 tầng: Không mắc (208), TBS nhẹ (411), TBS nặng (CCHD) (12)" },
+          { name: "TBS_Binary", scale: "Nominal", note: "Kết cục nhị phân: 0 = Không mắc (208), 1 = Có TBS (423)" }
+        ]
+      },
+      {
+        groupTitle: "4. Nhóm biến hằng số — Phương sai bằng 0 (6 biến — Chỉ báo cáo tỷ lệ nền 100%)",
+        badge: "Hằng số 100% (Cấm kiểm định)",
+        badgeClass: "bg-rose-100 text-rose-900 border border-rose-300",
+        items: [
+          { name: "Tiền_sử_gia_đình", scale: "Const", note: "100% Bình thường (631/631)" },
+          { name: "Tím_trung_ương", scale: "Const", note: "100% Không (631/631)" },
+          { name: "Mạch_bẹn", scale: "Const", note: "100% Rõ (631/631)" },
+          { name: "Kết_luận_SpO2", scale: "Const", note: "100% Âm tính (Đạt) (631/631)" },
+          { name: "Kết_nối_Nhĩ_Thất", scale: "Const", note: "100% Tương hợp Nhĩ-Thất (631/631)" },
+          { name: "Kết_nối_Thất_ĐĐM", scale: "Const", note: "100% Tương hợp Thất-ĐĐM (631/631)" }
+        ]
+      }
+    ];
+
+    const FORMULAS_DATA = [
+      {
+        platform: "JASP • Create Computed Column",
+        name: "Chenh_SpO2_Scale",
+        typeBadge: "Scale (Thước kẻ)",
+        badgeColor: "bg-amber-100 text-amber-900",
+        desc: "Khắc phục lỗi cột Chênh_SpO2 gốc bị khóa định dạng văn bản do công thức bảng Excel Table2.",
+        formula: "SpO2_Tay_P - SpO2_Chân"
+      },
+      {
+        platform: "JASP • Create Computed Column",
+        name: "CCHD_Binary",
+        typeBadge: "Nominal (3 vòng tròn)",
+        badgeColor: "bg-emerald-100 text-emerald-900",
+        desc: "Tách nhóm tim bẩm sinh nặng nguy kịch (n = 12/631) để đánh giá ROC-AUC và chạy hồi quy phạt Firth.",
+        formula: 'ifElse(Mức_độ_TBS == "TBS nặng (CCHD)", 1, 0)'
+      },
+      {
+        platform: "JASP • Create Computed Column",
+        name: "Cua_So_TS_3Ngay",
+        typeBadge: "Nominal (3 vòng tròn)",
+        badgeColor: "bg-emerald-100 text-emerald-900",
+        desc: "Phân tầng thời điểm siêu âm tim trong 72 giờ đầu (≤ 3 ngày, n = 536) so với sau 3 ngày (> 3 ngày, n = 95).",
+        formula: 'ifElse(Thời_điểm_TS_ngày <= 3, "≤ 3 ngày", "> 3 ngày")'
+      },
+      {
+        platform: "JASP • Create Computed Column",
+        name: "TBS_Thuc_Thu",
+        typeBadge: "Nominal (3 vòng tròn)",
+        badgeColor: "bg-rose-100 text-rose-900",
+        desc: "Biến kết cục phân tích độ nhạy (n = 42/631): chỉ tính dị tật cấu trúc thực thụ hoặc còn ống động mạch > 3 ngày tuổi.",
+        formula: 'ifElse(ASD == "Có" | VSD == "Có" | Hẹp_Van_ĐMP == "Có" | Bất_thường_cung_eo_ĐMC == "Có" | LSVC == "Có" | Situs == "Inversus" | Cung_ĐMC == "Quai phải" | (Trạng_thái_PDA == "Còn PDA" & Thời_điểm_TS_ngày > 3), 1, 0)'
+      },
+      {
+        platform: "Excel • Dòng 2 đến Dòng 632 (Dấu chấm phẩy ;)",
+        name: "TBS_Thuc_Thu (Excel chuẩn VN/EU)",
+        typeBadge: "Công thức Excel",
+        badgeColor: "bg-blue-100 text-blue-900",
+        desc: "Dán vào hàng 2 cột mới trên Excel, kéo hết hàng 632 (ra 42 ca = 1), sau đó Copy ➔ Paste Values (123).",
+        formula: '=IF(OR(AA2="Có"; AB2="Có"; AC2="Có"; AD2="Có"; AE2="Có"; V2="Inversus"; AH2="Quai phải"; AND(AF2="Còn PDA"; N2>3)); 1; 0)'
+      },
+      {
+        platform: "Excel • Dòng 2 đến Dòng 632 (Dấu phẩy ,)",
+        name: "TBS_Thuc_Thu (Excel chuẩn US)",
+        typeBadge: "Công thức Excel",
+        badgeColor: "bg-blue-100 text-blue-900",
+        desc: "Phiên bản dùng dấu phẩy phân tách đối số cho máy tính cài định dạng tiếng Anh/Mỹ.",
+        formula: '=IF(OR(AA2="Có", AB2="Có", AC2="Có", AD2="Có", AE2="Có", V2="Inversus", AH2="Quai phải", AND(AF2="Còn PDA", N2>3)), 1, 0)'
+      }
+    ];
+
+    // ==================== STATE MANAGEMENT ====================
+    let completedSteps = JSON.parse(localStorage.getItem('jasp_nckh_completed_steps') || '[]');
+    let expandedSteps = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    let currentModeFilter = 'all';
+
+    // ==================== UTILITY FUNCTIONS ====================
+    function copyToClipboard(text, label) {
+      const helper = document.getElementById('clipboard-helper');
+      helper.value = text;
+      helper.select();
+      helper.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast(`Đã sao chép: ${label || text}`);
+      } catch (err) {
+        showToast('Không thể sao chép tự động, vui lòng bôi đen thủ công.', true);
+      }
+    }
+
+    function showToast(message, isError = false) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `animate-toast pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold ${
+        isError
+          ? 'bg-rose-900 text-white border-rose-700'
+          : 'bg-slate-900 text-white border-slate-700'
+      }`;
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${isError ? 'bg-rose-400' : 'bg-teal-400'} shrink-0"></span>
+        <span class="truncate">${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 2400);
+    }
+
+    function updateProgressUI() {
+      const total = STEPS_DATA.length;
+      const done = completedSteps.length;
+      const pct = Math.round((done / total) * 100);
+      document.getElementById('progress-text').textContent = `${done} / ${total} bước (${pct}%)`;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+    }
+
+    function toggleStepComplete(stepId, event) {
+      event.stopPropagation();
+      if (completedSteps.includes(stepId)) {
+        completedSteps = completedSteps.filter(id => id !== stepId);
+      } else {
+        completedSteps.push(stepId);
+        showToast(`Đã hoàn thành Bước ${stepId}!`);
+      }
+      localStorage.setItem('jasp_nckh_completed_steps', JSON.stringify(completedSteps));
+      updateProgressUI();
+      renderSteps();
+      renderJumpPills();
+    }
+
+    function resetProgress() {
+      completedSteps = [];
+      localStorage.removeItem('jasp_nckh_completed_steps');
+      updateProgressUI();
+      renderSteps();
+      renderJumpPills();
+      showToast('Đã đặt lại tiến độ thực hành.');
+    }
+
+    function toggleStepExpand(stepId) {
+      if (expandedSteps.has(stepId)) {
+        expandedSteps.delete(stepId);
+      } else {
+        expandedSteps.add(stepId);
+      }
+      renderSteps();
+    }
+
+    function toggleAllSteps(expand) {
+      if (expand) {
+        STEPS_DATA.forEach(s => expandedSteps.add(s.id));
+      } else {
+        expandedSteps.clear();
+      }
+      renderSteps();
+    }
+
+    function jumpToStep(stepId) {
+      expandedSteps.add(stepId);
+      renderSteps();
+      setTimeout(() => {
+        const el = document.getElementById(`step-card-${stepId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 50);
+    }
+
+    function setModeFilter(mode) {
+      currentModeFilter = mode;
+      document.querySelectorAll('.mode-pill').forEach(btn => {
+        if (btn.dataset.mode === mode) {
+          btn.classList.add('ring-2', 'ring-offset-1', 'ring-slate-900');
+        } else {
+          btn.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-900');
+        }
+      });
+      renderSteps();
+    }
+
+    function filterSteps() {
+      renderSteps();
+    }
+
+    function switchTab(tabName) {
+      const sections = ['workflow', 'variables', 'formulas', 'rules'];
+      sections.forEach(sec => {
+        const el = document.getElementById(`section-${sec}`);
+        const btn = document.getElementById(`tab-${sec}`);
+        if (sec === tabName) {
+          el.classList.remove('hidden');
+          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+          btn.classList.add('bg-teal-600', 'text-white', 'shadow-sm');
+        } else {
+          el.classList.add('hidden');
+          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+          btn.classList.remove('bg-teal-600', 'text-white', 'shadow-sm');
+        }
+      });
+    }
+
+    // ==================== RENDER FUNCTIONS ====================
+    function getScaleChipStyle(scale) {
+      switch (scale) {
+        case 'scale':
+          return 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100';
+        case 'ordinal':
+          return 'bg-indigo-50 text-indigo-900 border-indigo-200 hover:bg-indigo-100';
+        case 'nominal':
+          return 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100';
+        case 'const':
+          return 'bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100';
+        default:
+          return 'bg-slate-100 text-slate-800 border-slate-200 hover:bg-slate-200';
+      }
+    }
+
+    function renderJumpPills() {
+      const container = document.getElementById('step-jump-pills');
+      container.innerHTML = STEPS_DATA.map(step => {
+        const isDone = completedSteps.includes(step.id);
+        return `
+          <button onclick="jumpToStep(${step.id})" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border transition shrink-0 ${
+            isDone
+              ? 'bg-emerald-600 text-white border-emerald-600'
+              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-teal-50 hover:border-teal-300 hover:text-teal-800'
+          }">
+            B${step.id}${isDone ? ' ✓' : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderSteps() {
+      const container = document.getElementById('steps-container');
+      const query = (document.getElementById('workflow-search').value || '').toLowerCase().trim();
+
+      const filtered = STEPS_DATA.filter(step => {
+        const matchMode = currentModeFilter === 'all' || step.modeCategory === currentModeFilter;
+        if (!matchMode) return false;
+        if (!query) return true;
+        const searchable = [
+          step.code,
+          step.title,
+          step.enTitle,
+          step.modeBadge,
+          step.purpose,
+          ...step.variables.map(v => v.name),
+          ...step.jaspPath,
+          ...step.actions.map(a => a.label + ' ' + a.detail)
+        ].join(' ').toLowerCase();
+        return searchable.includes(query);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+            <p class="text-sm font-semibold text-slate-700">Không tìm thấy bước phân tích phù hợp với từ khóa "${query}".</p>
+            <button onclick="document.getElementById('workflow-search').value=''; setModeFilter('all');" class="mt-3 px-4 py-2 bg-teal-600 text-white text-xs font-semibold rounded-xl hover:bg-teal-700 transition">
+              Xóa bộ lọc
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(step => {
+        const isDone = completedSteps.includes(step.id);
+        const isExpanded = expandedSteps.has(step.id);
+
+        const varsHtml = step.variables.map(v => {
+          const cleanName = v.name.replace(/\s*\(.*?\)/g, '').trim();
+          return `
+            <button onclick="copyToClipboard('${cleanName.replace(/'/g, "\\'")}', '${v.name.replace(/'/g, "\\'")}')" title="Nhấp để sao chép tên biến" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium border transition ${getScaleChipStyle(v.scale)}">
+              <span>${v.name}</span>
+              ${v.isNew ? '<span class="px-1 py-0.2 rounded bg-cyan-600 text-white text-[9px] font-sans font-bold uppercase">Mới</span>' : ''}
+            </button>
+          `;
+        }).join('');
+
+        const jaspPathHtml = step.jaspPath.map((p, idx) => `
+          <span class="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
+            ${p}
+          </span>
+          ${idx < step.jaspPath.length - 1 ? '<span class="text-slate-400 font-bold">➔</span>' : ''}
+        `).join('');
+
+        const actionsHtml = step.actions.map(act => `
+          <div class="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80">
+            <div class="text-xs font-bold text-slate-900 mb-1 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>
+              ${act.label}
+            </div>
+            <div class="text-xs sm:text-[13px] text-slate-700 leading-relaxed pl-3.5">
+              ${act.detail}
+            </div>
+          </div>
+        `).join('');
+
+        return `
+          <article id="step-card-${step.id}" class="step-card bg-white rounded-2xl border ${isDone ? 'border-emerald-300 bg-emerald-50/10' : 'border-slate-200'} overflow-hidden shadow-sm scroll-mt-20">
+            <!-- Card Header -->
+            <div onclick="toggleStepExpand(${step.id})" class="cursor-pointer p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 select-none hover:bg-slate-50/70 transition">
+              <div class="flex items-start gap-3.5">
+                <!-- Completion Checkbox -->
+                <button onclick="toggleStepComplete(${step.id}, event)" title="Đánh dấu hoàn thành bước này" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${
+                  isDone
+                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                    : 'border-slate-300 bg-white hover:border-teal-500'
+                }">
+                  ${isDone ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>' : ''}
+                </button>
+
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-md text-xs font-extrabold uppercase tracking-wide ${
+                      isDone ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white'
+                    }">
+                      ${step.code}
+                    </span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${step.modeColor}">
+                      ${step.modeBadge}
+                    </span>
+                  </div>
+                  <h3 class="text-base sm:text-lg font-bold text-slate-900 mt-1.5 ${isDone ? 'line-through decoration-emerald-500/60 text-slate-600' : ''}">
+                    ${step.title}
+                  </h3>
+                  <p class="text-xs italic text-slate-500 mt-0.5">${step.enTitle}</p>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-end gap-2 shrink-0">
+                <span class="text-xs font-medium text-slate-400">${isExpanded ? 'Thu gọn' : 'Chi tiết'}</span>
+                <div class="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600">
+                  <svg class="w-4 h-4 transform transition-transform ${isExpanded ? 'rotate-180' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card Body -->
+            ${isExpanded ? `
+              <div class="px-4 sm:px-5 pb-5 pt-2 border-t border-slate-100 space-y-4">
+                <!-- Scientific Purpose -->
+                <div class="bg-gradient-to-r from-teal-50/70 to-slate-50 rounded-xl p-3.5 border border-teal-100">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-teal-800 mb-1">Mục đích khoa học & Cơ sở thống kê</div>
+                  <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">${step.purpose}</p>
+                </div>
+
+                <!-- Variables Required -->
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Danh sách biến chính xác cần sử dụng (Nhấp để sao chép)</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${varsHtml}
+                  </div>
+                </div>
+
+                <!-- JASP Menu Path -->
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Đường dẫn thao tác trên JASP</div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${jaspPathHtml}
+                  </div>
+                </div>
+
+                <!-- Detailed Step-by-Step Instructions -->
+                <div class="space-y-2.5">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Thao tác chi tiết & Quy tắc đọc kết quả</div>
+                  ${actionsHtml}
+                </div>
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderVariables() {
+      const container = document.getElementById('variables-grid');
+      const query = (document.getElementById('var-search').value || '').toLowerCase().trim();
+
+      container.innerHTML = VARIABLES_GROUPS.map(group => {
+        const filteredItems = group.items.filter(item =>
+          item.name.toLowerCase().includes(query) || item.note.toLowerCase().includes(query)
+        );
+        if (filteredItems.length === 0) return '';
+
+        return `
+          <div class="border border-slate-200 rounded-2xl overflow-hidden">
+            <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">${group.groupTitle}</h3>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${group.badgeClass}">${group.badge}</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${filteredItems.map(item => `
+                <div class="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/80 transition">
+                  <div class="flex items-center gap-2.5">
+                    <button onclick="copyToClipboard('${item.name}', '${item.name}')" class="font-mono text-xs sm:text-sm font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2.5 py-1 rounded-lg transition">
+                      ${item.name}
+                    </button>
+                    <span class="text-[11px] font-mono font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">${item.scale}</span>
+                  </div>
+                  <p class="text-xs text-slate-600">${item.note}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderFormulas() {
+      const container = document.getElementById('formulas-list');
+      container.innerHTML = FORMULAS_DATA.map((f, idx) => `
+        <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">${f.platform}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${f.badgeColor}">${f.typeBadge}</span>
+            </div>
+            <h3 class="text-base font-bold font-mono text-slate-900">${f.name}</h3>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">${f.desc}</p>
+          </div>
+
+          <div class="space-y-2">
+            <pre class="bg-slate-900 text-teal-300 font-mono text-xs p-3.5 rounded-xl overflow-x-auto whitespace-pre-wrap break-all border border-slate-700">${f.formula}</pre>
+            <button onclick="copyToClipboard(FORMULAS_DATA[${idx}].formula, '${f.name}')" class="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-2 shadow-sm transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+              <span>Sao chép công thức ${f.name}</span>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== INITIALIZATION ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      updateProgressUI();
+      renderJumpPills();
+      renderSteps();
+      renderVariables();
+      renderFormulas();
+    });
+  </script>
+</body>
+</html>
